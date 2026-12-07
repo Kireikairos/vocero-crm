@@ -62,7 +62,7 @@ const HELP: Record<Source, { title: string; items: string[] }> = {
   },
 };
 
-export function InstagramClient() {
+export function InstagramClient({ metaUnificado = false }: { metaUnificado?: boolean }) {
   const [connection, setConnection] = useState<Connection | null>(null);
   const [webhook, setWebhook] = useState<WebhookInfo | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -236,7 +236,9 @@ export function InstagramClient() {
                     aria-describedby="ig-user-id-ayuda"
                   />
                   <p id="ig-user-id-ayuda" className="text-xs text-text-2">
-                    Usa el campo <code>user_id</code> de <code>/me?fields=user_id,username</code>.
+                    {metaUnificado
+                      ? <>Usa el campo <code>id</code> de la cuenta en <code>/me/assigned_instagram_accounts</code>.</>
+                      : <>Usa el campo <code>user_id</code> de <code>/me?fields=user_id,username</code>.</>}{" "}
                     Es el identificador que aparece en <code>entry.id</code> del webhook.
                   </p>
                 </div>
@@ -247,7 +249,7 @@ export function InstagramClient() {
                     type="password"
                     value={token}
                     onChange={(e) => setToken(e.target.value)}
-                    placeholder="IGAA…"
+                    placeholder={metaUnificado ? "Token de usuario del sistema" : "IGAA…"}
                     autoComplete="off"
                   />
                 </div>

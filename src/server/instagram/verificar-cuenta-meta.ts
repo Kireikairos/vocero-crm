@@ -1,9 +1,16 @@
 import { z } from "zod";
+import { baseInstagramGraph, instagramMetaUnificado } from "@/lib/meta/instagram-graph";
 
 const idProfesional = /^[1-9]\d*$/;
 const perfilSchema = z.object({
   user_id: z.string().regex(idProfesional),
   username: z.string().trim().min(1).nullish().catch(null),
+});
+const cuentasAsignadasSchema = z.object({
+  data: z.array(z.object({
+    id: z.string().regex(idProfesional),
+    username: z.string().trim().min(1).nullish().catch(null),
+  })).max(100),
 });
 
 type Verificacion =
@@ -30,9 +37,9 @@ export async function verificarCuentaMeta({ token, igUserId }: { token: string; 
     return { ok: false, status: 422, code: "invalid_body", message: "Usa el ID numérico de la cuenta profesional de Instagram" };
   }
 
-  const url = `${process.env.IG_GRAPH_BASE_URL ?? "https://graph.instagram.com"}/${
-    process.env.META_GRAPH_API_VERSION ?? "v25.0"
-  }/me?fields=user_id,username`;
+  const unificado = instagramMetaUnificado();
+  const recurso = unificado ? "me/assigned_instagram_accounts?fields=id,username&limit=100" : "me?fields=user_id,username";
+  const url = `${baseInstagramGraph()}/${recurso}`;
 
   let respuesta: Response;
   try {
@@ -47,6 +54,18 @@ export async function verificarCuentaMeta({ token, igUserId }: { token: string; 
 
   if (!respuesta.ok) {
     return { ok: false, status: 422, code: "invalid_token", message: "El token de Instagram no es válido o no tiene permiso de mensajes" };
+  }
+
+  if (unificado) {
+    const cuentas = cuentasAsignadasSchema.safeParse(await respuesta.json().catch(() => null));
+    if (!cuentas.success) {
+      return { ok: false, status: 502, code: "platform_response_invalid", message: "Meta no devolvió las cuentas de Instagram asignadas al token" };
+    }
+    const coincidencias = cuentas.data.data.filter((cuenta) => cuenta.id === igUserId);
+    if (coincidencias.length !== 1) {
+      return { ok: false, status: 422, code: "id_mismatch", message: "El ID debe identificar una única cuenta de Instagram asignada al token" };
+    }
+    return { ok: true, username: coincidencias[0]?.username ?? null };
   }
 
   const perfil = await respuesta.text().then(leerPerfil).catch(() => null);

@@ -1,4 +1,5 @@
 import { getEnv } from "@/lib/env";
+import { baseInstagramGraph } from "@/lib/meta/instagram-graph";
 
 /**
  * Cliente propio de la Graph API de Meta (WhatsApp Cloud API).
@@ -101,10 +102,8 @@ const ESPERA_PERFIL_IG_MS = 750;
 /** Perfil de quien escribió un DM, usando el token de la cuenta que lo recibió. */
 export async function nombrePerfilInstagram(igsid: string, token: string): Promise<string | null> {
   if (!/^\d{1,32}$/.test(igsid)) return null;
-  const base = process.env.IG_GRAPH_BASE_URL ?? "https://graph.instagram.com";
-  const version = process.env.META_GRAPH_API_VERSION ?? "v25.0";
   try {
-    const url = new URL(`${base.replace(/\/$/, "")}/${version}/${igsid}`);
+    const url = new URL(`${baseInstagramGraph()}/${igsid}`);
     url.searchParams.set("fields", "name,username");
     const respuesta = await fetch(url, {
       headers: { Authorization: `Bearer ${token}` },

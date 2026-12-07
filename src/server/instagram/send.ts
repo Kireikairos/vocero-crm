@@ -1,4 +1,5 @@
 import { MetaApiError } from "@/lib/meta/client";
+import { baseInstagramGraph } from "@/lib/meta/instagram-graph";
 import type { InstagramCredentials } from "@/server/instagram/credentials";
 
 /**
@@ -6,13 +7,10 @@ import type { InstagramCredentials } from "@/server/instagram/credentials";
  * request a una plataforma pasa por un único módulo).
  *
  * Dos transportes, misma firma: Zernio (API unificada) y Meta directo
- * (graph.instagram.com). Ambos devuelven el id del mensaje en la plataforma.
+ * (Instagram Login o Unified Login). Ambos devuelven el ID del mensaje.
  */
 
 const ZERNIO_BASE = process.env.ZERNIO_BASE_URL ?? "https://zernio.com/api/v1";
-const IG_GRAPH_BASE =
-  process.env.IG_GRAPH_BASE_URL ?? "https://graph.instagram.com";
-const IG_GRAPH_VERSION = process.env.META_GRAPH_API_VERSION ?? "v25.0";
 const META_SEND_TIMEOUT_MS = 10_000;
 
 /** Instagram corta el texto en 1000 BYTES (no caracteres): con acentos y
@@ -102,10 +100,8 @@ async function sendViaMeta(input: {
     body.tag = "HUMAN_AGENT";
   }
 
-  // El host es graph.instagram.com, NO graph.facebook.com: es el error mas
-  // comun de esta integracion y devuelve un fallo de permisos que despista.
   const res = await fetchJson(
-    `${IG_GRAPH_BASE}/${IG_GRAPH_VERSION}/${credentials.igUserId}/messages`,
+    `${baseInstagramGraph()}/${credentials.igUserId}/messages`,
     {
       method: "POST",
       signal: AbortSignal.timeout(META_SEND_TIMEOUT_MS),

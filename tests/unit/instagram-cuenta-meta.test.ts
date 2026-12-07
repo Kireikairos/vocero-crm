@@ -33,12 +33,38 @@ function probar(cuerpo: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
+  vi.stubEnv("IG_META_LOGIN", "");
+  vi.stubEnv("IG_GRAPH_API_VERSION", "");
   vi.stubEnv("IG_GRAPH_BASE_URL", "https://graph.example.test");
   vi.stubEnv("META_GRAPH_API_VERSION", "v25.0");
   vi.stubGlobal("fetch", consultarMeta);
   consultarMeta.mockReset();
   guardar.mockClear();
   resolverZernio.mockReset();
+});
+
+describe("inicio de sesión unificado de Instagram", () => {
+  it("elige el ID profesional entre las cuentas asignadas, sin usar el ID de /me", async () => {
+    vi.stubEnv("IG_META_LOGIN", "unified");
+    vi.stubEnv("IG_GRAPH_API_VERSION", "v27.0");
+    consultarMeta.mockResolvedValueOnce(Response.json({ data: [
+      { id: idDeApp, username: "otra.cuenta" },
+      { id: profesional, username: "cuenta.prueba" },
+    ] }));
+    expect((await probar()).status).toBe(200);
+    expect(consultarMeta).toHaveBeenCalledWith(
+      "https://graph.example.test/v27.0/me/assigned_instagram_accounts?fields=id,username&limit=100",
+      expect.objectContaining({ headers: { Authorization: `Bearer ${token}` }, redirect: "error" })
+    );
+    expect(guardar).toHaveBeenCalledWith(expect.objectContaining({ igUserId: profesional, username: "cuenta.prueba" }));
+  });
+
+  it("rechaza cuentas fuera de la asignación del token", async () => {
+    vi.stubEnv("IG_META_LOGIN", "unified");
+    consultarMeta.mockResolvedValueOnce(Response.json({ data: [{ id: idDeApp }] }));
+    expect((await probar()).status).toBe(422);
+    expect(guardar).not.toHaveBeenCalled();
+  });
 });
 
 afterEach(() => {
